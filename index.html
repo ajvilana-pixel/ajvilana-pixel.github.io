@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalcPro Studio — Motor Simbólico de Límites y Derivadas</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Math.js para cálculo simbólico y numérico -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+  
+  <!-- KaTeX para renderizado matemático LaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  
+  <!-- Fuentes -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Hoja de estilos propia -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Barra superior -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 font-bold text-xl">
+          ∂/∂x
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            CalcPro Studio
+            <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Motor Simbólico v2.0
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">Límites (7 indeterminaciones) y Reglas de Derivación paso a paso</p>
+        </div>
+      </div>
+
+      <!-- Selector de Modo -->
+      <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <button id="tab-limits" onclick="switchMode('limits')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-emerald-600 text-white shadow">
+          Límites (lim)
+        </button>
+        <button id="tab-derivatives" onclick="switchMode('derivatives')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all text-slate-400 hover:text-white">
+          Derivadas (d/dx)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Panel Izquierdo: Entrada y Teclado -->
+    <section class="lg:col-span-5 flex flex-col gap-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Función f(x)</label>
+          <span class="text-xs text-slate-500 mono">Variable: x</span>
+        </div>
+
+        <input id="func-input" type="text" value="(x^2 - 4) / (x - 2)" 
+          placeholder="Ej: sin(x)/x, (1 + 1/x)^x, x^3 * ln(x)"
+          class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-4 py-3 text-base mono text-white outline-none transition-all" />
+
+        <!-- Controles específicos de Límites -->
+        <div id="limits-controls" class="mt-4 grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tiende a (x →)</label>
+            <div class="flex gap-1.5">
+              <input id="limit-point" type="text" value="2" placeholder="0, inf, -inf, pi"
+                class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm mono text-white outline-none" />
+              <button onclick="setLimitPoint('inf')" title="Infinito positivo" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm font-semibold text-emerald-300">+∞</button>
+              <button onclick="setLimitPoint('-inf')" title="Infinito negativo" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-sm font-semibold text-emerald-300">-∞</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Dirección lateral</label>
+            <select id="limit-dir" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white outline-none">
+              <option value="both">Bilateral (x → a)</option>
+              <option value="right">Derecha (x → a⁺)</option>
+              <option value="left">Izquierda (x → a⁻)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Controles específicos de Derivadas -->
+        <div id="derivatives-controls" class="mt-4 hidden grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Orden de derivada</label>
+            <select id="deriv-order" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white outline-none">
+              <option value="1">1.ª Derivada f'(x)</option>
+              <option value="2">2.ª Derivada f''(x)</option>
+              <option value="3">3.ª Derivada f'''(x)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Evaluar en x = (opcional)</label>
+            <input id="deriv-eval" type="text" placeholder="Ej: 1, pi/2"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm mono text-white outline-none" />
+          </div>
+        </div>
+
+        <!-- Previsualización LaTeX -->
+        <div class="mt-4 p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90 min-h-[64px] flex items-center justify-center overflow-x-auto">
+          <div id="latex-preview" class="text-lg text-emerald-200"></div>
+        </div>
+
+        <!-- Botón Calcular -->
+        <button onclick="calculate()" class="mt-4 w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold shadow-lg shadow-emerald-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <span>Calcular y Analizar Paso a Paso</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+      </div>
+
+      <!-- Teclado Matemático -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Teclado Matemático</span>
+          <button onclick="clearInput()" class="text-xs text-rose-400 hover:text-rose-300 font-medium">Limpiar</button>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 text-sm mono">
+          <button onclick="insertToken('x')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg font-semibold text-emerald-300">x</button>
+          <button onclick="insertToken('^')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">xⁿ</button>
+          <button onclick="insertToken('sqrt(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">√(x)</button>
+          <button onclick="insertToken('(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">(</button>
+          <button onclick="insertToken(')')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">)</button>
+
+          <button onclick="insertToken('sin(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">sin</button>
+          <button onclick="insertToken('cos(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">cos</button>
+          <button onclick="insertToken('tan(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">tan</button>
+          <button onclick="insertToken('ln(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">ln</button>
+          <button onclick="insertToken('exp(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">eˣ</button>
+
+          <button onclick="insertToken('asin(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs">asin</button>
+          <button onclick="insertToken('acos(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs">acos</button>
+          <button onclick="insertToken('atan(')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs">atan</button>
+          <button onclick="insertToken('pi')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">π</button>
+          <button onclick="insertToken('e')" class="keypad-btn bg-slate-800 hover:bg-slate-700 py-2 rounded-lg">e</button>
+        </div>
+      </div>
+
+      <!-- Banco de Casos de Prueba -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3" id="examples-title">
+          Casos de Indeterminación (Clic para probar)
+        </h3>
+        <div id="examples-container" class="flex flex-wrap gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Panel Derecho: Resultados y Resolución -->
+    <section class="lg:col-span-7 flex flex-col gap-5">
+      <div id="result-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-800">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400" id="result-subtitle">Resultado Analítico</span>
+            <h2 class="text-lg font-bold text-white" id="result-heading">Evaluación del Límite</h2>
+          </div>
+          <div id="badge-container"></div>
+        </div>
+
+        <!-- Resultado Principal -->
+        <div class="my-5 p-5 rounded-2xl bg-gradient-to-br from-slate-950 to-slate-900 border border-emerald-500/30 shadow-inner">
+          <div class="text-xs text-slate-400 uppercase tracking-wider mb-2">Respuesta Final</div>
+          <div id="final-result-latex" class="text-2xl text-white overflow-x-auto py-1"></div>
+          <div id="final-result-approx" class="text-xs text-slate-400 mono mt-2"></div>
+        </div>
+
+        <!-- Procedimiento Paso a Paso -->
+        <div class="flex-1">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
+            <span>Desglose de Reglas y Procedimiento</span>
+            <span class="h-px bg-slate-800 flex-1"></span>
+          </h3>
+          <div id="steps-container" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Archivo JavaScript propio -->
+  <script src="script.js"></script>
+</body>
+</html>
